@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🍅 Pomodoro Timer · Enfoque y descanso</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(145deg, #1a2a3a, #0f1a24);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+    }
+    .pomodoro-card {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(14px);
+      border-radius: 3rem;
+      padding: 2rem 2rem 2.5rem;
+      max-width: 550px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 45px rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    h1 {
+      font-size: 2rem;
+      color: #FFD966;
+      margin-bottom: 1rem;
+      letter-spacing: -0.5px;
+    }
+    .timer-circle {
+      background: #00000030;
+      border-radius: 50%;
+      width: 250px;
+      height: 250px;
+      margin: 1.5rem auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border: 4px solid #ffb347;
+      box-shadow: 0 0 20px rgba(255,180,70,0.3);
+    }
+    .time-display {
+      font-size: 3.6rem;
+      font-weight: 800;
+      font-family: monospace;
+      letter-spacing: 5px;
+      color: #f5f5f5;
+      background: #00000040;
+      padding: 0.3rem 1rem;
+      border-radius: 4rem;
+    }
+    .status-label {
+      margin-top: 0.8rem;
+      font-size: 1.2rem;
+      font-weight: 600;
+      background: #ffb34730;
+      padding: 0.3rem 1rem;
+      border-radius: 2rem;
+      color: #FFE0A3;
+    }
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 2rem 0 1rem;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #2c3e50;
+      border: none;
+      padding: 0.7rem 1.5rem;
+      border-radius: 3rem;
+      font-weight: 700;
+      color: white;
+      cursor: pointer;
+      transition: 0.1s;
+      font-size: 0.9rem;
+    }
+    button.primary {
+      background: #e67e22;
+      box-shadow: 0 4px 0 #b45f1b;
+    }
+    button.primary:active { transform: translateY(2px); box-shadow: none; }
+    button.reset-btn { background: #7f8c8d; }
+    .cycle-info {
+      color: #dddddd;
+      margin-top: 1rem;
+      font-size: 0.8rem;
+    }
+    .back-link {
+      margin-top: 1.5rem;
+    }
+    .back-link a {
+      color: #FFB347;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    @media (max-width: 500px) {
+      .timer-circle { width: 200px; height: 200px; }
+      .time-display { font-size: 2.5rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="pomodoro-card">
+  <h1>🍅 Pomodoro Flow</h1>
+  <div class="timer-circle">
+    <div class="time-display" id="timerDisplay">25:00</div>
+    <div class="status-label" id="phaseLabel">⚡ Tiempo de estudio</div>
+  </div>
+  <div class="controls">
+    <button id="startBtn" class="primary">▶ Iniciar</button>
+    <button id="pauseBtn">⏸ Pausa</button>
+    <button id="resetBtn" class="reset-btn">🔄 Reiniciar</button>
+  </div>
+  <div class="cycle-info">
+    🧠 Ciclo: <span id="cycleCount">0</span> pomodoros completados
+  </div>
+  <div class="back-link">
+    <a href="#" onclick="window.close(); return false;">← Cerrar y volver a TaskFlow</a>
+  </div>
+</div>
+
+<script>
+  // Método Pomodoro: 25 min estudio, 5 min descanso corto, después de 4 ciclos descanso largo 15 min
+  let studyMinutes = 25;
+  let shortBreak = 5;
+  let longBreak = 15;
+  let currentPhase = 'study'; // study, break
+  let timeSeconds = studyMinutes * 60;
+  let timerInterval = null;
+  let isRunning = false;
+  let pomodoroCount = 0;
+
+  const timerDisplay = document.getElementById('timerDisplay');
+  const phaseLabel = document.getElementById('phaseLabel');
+  const cycleSpan = document.getElementById('cycleCount');
+
+  function updateDisplay() {
+    const mins = Math.floor(timeSeconds / 60);
+    const secs = timeSeconds % 60;
+    timerDisplay.textContent = `${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
+  }
+
+  function setPhase(phase) {
+    currentPhase = phase;
+    if (phase === 'study') {
+      phaseLabel.innerHTML = '📖 Modo Estudio · Enfoque total';
+      timeSeconds = studyMinutes * 60;
+    } else if (phase === 'break') {
+      const isLong = (pomodoroCount % 4 === 0 && pomodoroCount !== 0);
+      if (isLong) {
+        timeSeconds = longBreak * 60;
+        phaseLabel.innerHTML = '🌿 Descanso largo · 15 min';
+      } else {
+        timeSeconds = shortBreak * 60;
+        phaseLabel.innerHTML = '🍃 Descanso corto · 5 min';
+      }
+    }
+    updateDisplay();
+  }
+
+  function switchPhase() {
+    if (currentPhase === 'study') {
+      pomodoroCount++;
+      cycleSpan.innerText = pomodoroCount;
+      setPhase('break');
+    } else {
+      setPhase('study');
+    }
+  }
+
+  function tick() {
+    if (timeSeconds <= 0) {
+      if (Notification.permission === 'granted') {
+        new Notification('🍅 Pomodoro', { 
+          body: currentPhase === 'study' ? '¡Tiempo de estudio completado! Toma un descanso.' : '¡Descanso finalizado! Vuelve a enfocarte.' 
+        });
+      }
+      switchPhase();
+    } else {
+      timeSeconds--;
+      updateDisplay();
+    }
+  }
+
+  function startTimer() {
+    if (timerInterval) clearInterval(timerInterval);
+    isRunning = true;
+    timerInterval = setInterval(() => {
+      if (timeSeconds <= 0) {
+        tick();
+      } else {
+        timeSeconds--;
+        updateDisplay();
+      }
+    }, 1000);
+  }
+
+  function pauseTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      isRunning = false;
+    }
+  }
+
+  function resetTimer() {
+    pauseTimer();
+    pomodoroCount = 0;
+    cycleSpan.innerText = '0';
+    setPhase('study');
+    isRunning = false;
+  }
+
+  document.getElementById('startBtn').addEventListener('click', () => {
+    if (timerInterval) pauseTimer();
+    startTimer();
+  });
+  document.getElementById('pauseBtn').addEventListener('click', pauseTimer);
+  document.getElementById('resetBtn').addEventListener('click', resetTimer);
+
+  setPhase('study');
+  if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+    Notification.requestPermission();
+  }
+</script>
+</body>
+</html>
